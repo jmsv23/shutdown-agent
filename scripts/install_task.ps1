@@ -1,7 +1,15 @@
 $ErrorActionPreference = "Stop"
 
+# Verificar privilegios de administrador
+$isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+    Write-Host "ERROR: This script requires administrator privileges." -ForegroundColor Red
+    Write-Host "Run PowerShell as Administrator and try again." -ForegroundColor Yellow
+    exit 1
+}
+
 $ServiceName = "ShutdownAgent"
-$ProjectDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$ProjectDir = Split-Path -Parent $PSScriptRoot
 $PythonExe = (Get-Command python).Source
 $LogDir = Join-Path $ProjectDir "logs"
 $LogFile = Join-Path $LogDir "service.log"
