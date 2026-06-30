@@ -2,7 +2,11 @@ $ErrorActionPreference = "Stop"
 
 $ServiceName = "ShutdownAgent"
 $ProjectDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$NssmUrl = "https://nssm.cc/release/nssm-2.24.zip"
+$NssmUrls = @(
+    "https://nssm.cc/release/nssm-2.24.zip",
+    "https://www.nssm.cc/release/nssm-2.24.zip",
+    "https://mirror.ghproxy.com/https://github.com/nssm/nssm/releases/download/2.24/nssm-2.24.zip"
+)
 $NssmDir = Join-Path $ProjectDir "nssm"
 $NssmExe = Join-Path $NssmDir "nssm-2.24\win64\nssm.exe"
 $PythonExe = (Get-Command python).Source
@@ -17,7 +21,27 @@ if (-not (Test-Path $LogDir)) {
 if (-not (Test-Path $NssmExe)) {
     Write-Host "Downloading NSSM..." -ForegroundColor Yellow
     $ZipPath = Join-Path $ProjectDir "nssm.zip"
-    Invoke-WebRequest -Uri $NssmUrl -OutFile $ZipPath
+    $downloaded = $false
+    
+    foreach ($url in $NssmUrls) {
+        try {
+            Write-Host "Trying: $url" -ForegroundColor Gray
+            Invoke-WebRequest -Uri $url -OutFile $ZipPath -TimeoutSec 30
+            $downloaded = $true
+            break
+        } catch {
+            Write-Host "Failed: $($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+    
+    if (-not $downloaded) {
+        Write-Host ""
+        Write-Host "ERROR: Could not download NSSM automatically." -ForegroundColor Red
+        Write-Host "Please download manually from: https://nssm.cc/builds/nssm-2.24.zip" -ForegroundColor Yellow
+        Write-Host "Extract to: $NssmDir" -ForegroundColor Yellow
+        exit 1
+    }
+    
     Expand-Archive -Path $ZipPath -DestinationPath $NssmDir -Force
     Remove-Item $ZipPath -Force
     Write-Host "NSSM downloaded successfully." -ForegroundColor Green
