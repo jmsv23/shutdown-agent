@@ -7,7 +7,7 @@ Servicio local en Python que expone un API HTTP para ejecutar acciones controlad
 - API REST con FastAPI
 - Autenticación por token
 - Escucha solo en localhost (seguro por defecto)
-- Instalación como servicio de Windows con NSSM
+- Instalación como tarea programada de Windows
 - Logging con rotación de archivos
 - Ejecución de comandos personalizados con timeout
 
@@ -15,49 +15,66 @@ Servicio local en Python que expone un API HTTP para ejecutar acciones controlad
 
 - Windows 10/11
 - Python 3.10+
-- Conexión a internet (solo para la primera instalación, descarga NSSM)
 
 ## Instalación
 
-### Opción 1: Instalación automática (recomendado)
-
-1. Clona o descarga este repositorio:
+### 1. Clona o descarga este repositorio
 
 ```bash
 git clone https://github.com/TU_USUARIO/shutdown-agent.git
 cd shutdown-agent
 ```
 
-2. Ejecuta el instalador:
+### 2. Instala dependencias
 
-```cmd
-install.bat
+```bash
+pip install -r requirements.txt
 ```
 
-El instalador:
-- Instala las dependencias de Python
-- Crea el archivo `.env` si no existe
-- Descarga NSSM automáticamente
-- Registra el servicio de Windows
+### 3. Configura el entorno
 
-3. Edita `.env` y configura tu token:
+```bash
+copy .env.example .env
+```
+
+Edita `.env` y configura tu token:
 
 ```env
 TOKEN=tu-token-secreto-aqui
 ```
 
-4. Inicia el servicio:
+### 4. Elige el modo de ejecución
 
-```cmd
-nssm start ShutdownAgent
+#### Opción A: Task Scheduler (recomendado para producción)
+
+Se ejecuta automáticamente al iniciar Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install_task.ps1
 ```
 
-### Opción 2: Modo desarrollo
+Iniciar manualmente:
 
-Para pruebas sin instalar como servicio:
+```powershell
+Start-ScheduledTask -TaskName "ShutdownAgent"
+```
+
+Verificar estado:
+
+```powershell
+Get-ScheduledTask -TaskName "ShutdownAgent"
+```
+
+#### Opción B: Modo manual (para desarrollo/pruebas)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\run_dev.ps1
+```
+
+O directamente:
+
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8765
 ```
 
 ## Configuración
@@ -159,8 +176,16 @@ Invoke-RestMethod -Uri http://localhost:8765/cancel -Method POST -ContentType "a
 
 ## Desinstalación
 
+### Si usaste Task Scheduler:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\uninstall_service.ps1
+powershell -ExecutionPolicy Bypass -File scripts\uninstall_task.ps1
+```
+
+O manualmente:
+
+```powershell
+Unregister-ScheduledTask -TaskName "ShutdownAgent" -Confirm:$false
 ```
 
 ## Logs
@@ -182,19 +207,24 @@ Incluye:
 
 ## Troubleshooting
 
-**El servicio no inicia:**
-```cmd
-nssm status ShutdownAgent
-nssm get ShutdownAgent AppStderr
+**El servicio no inicia (Task Scheduler):**
+```powershell
+Get-ScheduledTask -TaskName "ShutdownAgent"
+Get-ScheduledTaskInfo -TaskName "ShutdownAgent"
 ```
 
 **Error de token:**
 - Verifica que `.env` existe y tiene `TOKEN` configurado
-- Reinicia el servicio después de cambiar el token: `nssm restart ShutdownAgent`
+- Reinicia el servicio después de cambiar el token
 
 **Puerto en uso:**
 - Cambia `PORT` en `.env`
 - Reinicia el servicio
+
+**Ver logs en tiempo real:**
+```powershell
+Get-Content logs\shutdown-agent.log -Wait
+```
 
 ## Estructura del proyecto
 
@@ -207,14 +237,14 @@ shutdown-agent/
 │   ├── executor.py      # Ejecución de comandos
 │   └── logger.py        # Configuración de logging
 ├── scripts/
-│   ├── install_service.ps1    # Instalación NSSM
-│   ├── uninstall_service.ps1  # Desinstalación
-│   └── run_dev.ps1            # Modo desarrollo
-├── logs/                      # Directorio de logs
+│   ├── install_task.ps1     # Instalación Task Scheduler
+│   ├── uninstall_task.ps1   # Desinstalación
+│   └── run_dev.ps1          # Modo desarrollo
+├── logs/                    # Directorio de logs
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
-├── install.bat
+├── LICENSE
 └── README.md
 ```
 
